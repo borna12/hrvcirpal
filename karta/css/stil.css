@@ -404,3 +404,73 @@ li.kulturna_i_prirodna_baština::before {
   margin-left: 4px;
   white-space: nowrap;
 }
+/* ===== Azbučni niz u skočnom prozoru ===== */
+
+.azb{
+  margin-top:18px;
+  padding-top:14px;
+  border-top:1px solid #e6e6e6;
+  text-align:left;
+}
+
+.azb-title{
+  font-size:12px;
+  font-weight:600;
+  color:#666;
+  text-transform:uppercase;
+  letter-spacing:.02em;
+  margin-bottom:10px;
+}
+
+.azb-strip{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+
+.azb-item{
+  margin:0;
+  width:46px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:3px;
+  padding:4px 2px 3px;
+  border:1px solid #e6e6e6;
+  border-radius:5px;
+  background:#fff;
+}
+
+.azb-item.is-selected{
+  border-color:#1a73e8;
+  background:#eef4fe;
+}
+
+.swal-wp-content img,
+.azb-item img{
+  margin:0;
+}
+
+.azb-item img{
+  width:auto;
+  max-width:100%;
+  height:30px;
+  display:block;
+  object-fit:contain;
+}
+
+.azb-item figcaption{
+  font-size:11px;
+  line-height:1;
+  color:#444;
+}
+
+.mymaps-mini-pin--none{
+  display:inline-block;
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  border:1px solid #cfd8e3;
+  background:#eef1f5;
+  flex:0 0 auto;
+}

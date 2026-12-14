@@ -8,7 +8,10 @@ window.addEventListener("DOMContentLoaded", init);
 let map;
 let clusterGroup;
 let visibleCenturies = new Set();
-let selectedIconKey = "a";
+
+// "sve" = bilo koje slovo: na karti su rukopisi koji imaju izrezane grafeme
+const ALL_KEY = "__sve__";
+let selectedIconKey = ALL_KEY;
 
 // Lista placeholder filenameova koji se tretiraju kao "nema slike"
 const PLACEHOLDER_FILENAMES = ["nema.jpg", "nista.jpg"];
@@ -97,9 +100,30 @@ function isPlaceholderIcon(url) {
 // === NOVO: ima li item stvarnu (ne-placeholder) ikonu za zadani ključ ===
 function hasRealIcon(ikone, key) {
   if (!ikone) return false;
+  // „sve“ = bilo koje slovo: prolazi rukopis koji ima barem jedan izrezani grafem
+  if (key === ALL_KEY) return realIconKeys(ikone).length > 0;
   const url = ikone[key];
   if (!url) return false;
   return !isPlaceholderIcon(url);
+}
+
+// Ključevi grafema koje rukopis stvarno ima, redoslijedom azbuke
+function realIconKeys(ikone) {
+  if (!ikone) return [];
+  return iconOptions
+    .map((o) => o.key)
+    .filter((k) => {
+      const url = ikone[k];
+      return url && !isPlaceholderIcon(url);
+    });
+}
+
+// URL grafema za pin: odabrano slovo, a bez filtra prvi dostupni grafem
+function pickIconUrl(ikone, key) {
+  if (!ikone) return "";
+  if (key !== ALL_KEY) return hasRealIcon(ikone, key) ? ikone[key] : "";
+  const keys = realIconKeys(ikone);
+  return keys.length ? ikone[keys[0]] : "";
 }
 
 function listLabel(title, timeRaw) {
@@ -154,13 +178,42 @@ function hidePreloader() {
   })();
 }
 
-function openInfoModal(title, opis) {
+// Azbučni niz rukopisa — izrezani grafemi u skočnom prozoru
+function azbukaHtml(ikone) {
+  const keys = realIconKeys(ikone);
+  if (!keys.length) return "";
+
+  const labelOf = {};
+  iconOptions.forEach((o) => (labelOf[o.key] = o.label));
+
+  const items = keys
+    .map(
+      (k) =>
+        '<figure class="azb-item' +
+        (k === selectedIconKey ? " is-selected" : "") +
+        '">' +
+        '<img src="' + ikone[k] + '" alt="' + escapeHtml(labelOf[k]) + '" loading="lazy">' +
+        "<figcaption>" + escapeHtml(labelOf[k]) + "</figcaption>" +
+        "</figure>"
+    )
+    .join("");
+
+  return (
+    '<div class="azb">' +
+    '<div class="azb-title">Azbučni niz — izrezani grafemi (' + keys.length + ")</div>" +
+    '<div class="azb-strip">' + items + "</div>" +
+    "</div>"
+  );
+}
+
+function openInfoModal(title, opis, ikone) {
   if (window.Swal && Swal.fire) {
     if (map && map._handlers) map._handlers.forEach((h) => h.disable());
 
     Swal.fire({
       title: "<strong>" + (title || "") + "</strong>",
-      html: '<div class="swal-wp-content">' + (opis || "") + "</div>",
+      html:
+        '<div class="swal-wp-content">' + (opis || "") + "</div>" + azbukaHtml(ikone),
       showCloseButton: true,
       confirmButtonText: "zatvori",
       confirmButtonColor: "#0074d9",
@@ -210,6 +263,7 @@ const MyMapsLayersControl = L.Control.extend({
         <div class="mymaps-icon-filter">
           <div class="mymaps-subtitle">Slovo</div>
           <select id="icon-filter-select" class="mymaps-select">
+            <option value="${ALL_KEY}" ${selectedIconKey === ALL_KEY ? "selected" : ""}>sve (bilo koje slovo)</option>
             ${iconOptions.map(opt => `
               <option value="${opt.key}" ${opt.key === selectedIconKey ? "selected" : ""}>
                 ${opt.label}
@@ -252,6 +306,7 @@ const MyMapsLayersControl = L.Control.extend({
 
       // === IZMJENA: koristi hasRealIcon umjesto direktne provjere ===
       const visibleItems = g.items.filter(it => hasRealIcon(it.ikone, selectedIconKey));
+      if (!visibleItems.length) continue; // stoljeće bez pogodaka se ne prikazuje
       const isOn = visibleCenturies.has(century);
 
       const groupEl = document.createElement("div");
@@ -273,7 +328,9 @@ const MyMapsLayersControl = L.Control.extend({
             .sort((a, b) => (a.title || "").localeCompare(b.title || "", "hr"))
             .map((it) => `
               <li class="mymaps-item">
-                <img class="mymaps-mini-pin" src="${it.ikone[selectedIconKey]}" alt="">
+                ${pickIconUrl(it.ikone, selectedIconKey)
+                  ? `<img class="mymaps-mini-pin" src="${pickIconUrl(it.ikone, selectedIconKey)}" alt="">`
+                  : `<span class="mymaps-mini-pin mymaps-mini-pin--none"></span>`}
                 <a href="#" data-century="${century}" data-title="${encodeURIComponent(it.title)}" class="mymaps-link">
   <span class="mymaps-point-label">${listLabel(it.title, it.timeRaw)}</span>
 </a>
@@ -310,7 +367,7 @@ const MyMapsLayersControl = L.Control.extend({
 
         const latlng = it.marker.getLatLng();
         this._map.setView(latlng, 15);
-        openInfoModal(it.title, it.opis);
+        openInfoModal(it.title, it.opis, it.ikone);
       });
     });
 
@@ -413,13 +470,13 @@ function buildGroups(rows) {
 
     const marker = L.marker([lat, lon], { id: item.id || title, tags: [timeTag] });
 
-    const selectedIconUrl = ikone[selectedIconKey] || "";
+    const selectedIconUrl = pickIconUrl(ikone, selectedIconKey);
     const divIcon = makeDivIcon(selectedIconUrl, title, timeTag);
     if (divIcon) marker.setIcon(divIcon);
 
     marker.on("click", (e) => {
       map.setView(e.latlng, 15);
-      openInfoModal(title, opis);
+      openInfoModal(title, opis, ikone);
     });
 
     groups[century].items.push({
@@ -444,13 +501,15 @@ function refreshCluster() {
       // === IZMJENA: koristi hasRealIcon umjesto direktne provjere ===
       if (!hasRealIcon(item.ikone, selectedIconKey)) continue;
 
-      const iconUrl = item.ikone[selectedIconKey];
+      const iconUrl = pickIconUrl(item.ikone, selectedIconKey);
       const marker = item.marker;
       const timeTag = slugify(item.timeRaw || "nepoznato");
       const divIcon = makeDivIcon(iconUrl, item.title, timeTag);
 
       if (divIcon) {
         marker.setIcon(divIcon);
+      } else {
+        marker.setIcon(new L.Icon.Default());
       }
 
       clusterGroup.addLayer(marker);
