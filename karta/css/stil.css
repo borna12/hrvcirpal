@@ -477,19 +477,21 @@ li.kulturna_i_prirodna_baština::before {
 
 /* === naslovnica rukopisa u info prozoru === */
 .swal-wp-body {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
+  display: block;
   text-align: left;
 }
+.swal-wp-body::after {
+  content: "";
+  display: block;
+  clear: both;
+}
 .swal-wp-body .swal-wp-content {
-  flex: 1 1 auto;
   min-width: 0;
 }
 .nasl {
-  flex: 0 0 auto;
+  float: left;
   max-width: 190px;
-  margin: 0;
+  margin: 0 16px 10px 0;
 }
 .nasl a {
   display: block;
@@ -511,12 +513,12 @@ li.kulturna_i_prirodna_baština::before {
   color: #6b6b6b;
 }
 @media (max-width: 560px) {
-  .swal-wp-body {
-    flex-direction: column;
-  }
   .nasl {
-    flex: none;
-    width: 100%;
-    max-width: 260px;
+    float: none;
+    max-width: 100%;
+    margin: 0 0 10px 0;
+  }
+  .nasl img {
+    max-width: 100%;
   }
 }
