@@ -206,6 +206,170 @@ function azbukaHtml(ikone) {
   );
 }
 
+// ---------------------------------------------------------------
+// Lightbox za slike u skočnom prozoru (naslovnica i izrezani grafemi)
+// Zatvaranje lightboxa NE smije zatvoriti SweetAlert prozor ispod njega.
+// ---------------------------------------------------------------
+let lbEl = null;
+let lbImg = null;
+let lbCap = null;
+let lbScale = 1;
+let lbX = 0;
+let lbY = 0;
+let lbDrag = null;
+
+function lbApply() {
+  if (!lbImg) return;
+  lbImg.style.transform =
+    "translate(" + lbX + "px," + lbY + "px) scale(" + lbScale + ")";
+  lbImg.style.cursor = lbScale > 1 ? "grab" : "zoom-in";
+}
+
+function lbReset() {
+  lbScale = 1;
+  lbX = 0;
+  lbY = 0;
+  lbApply();
+}
+
+function lbZoom(faktor) {
+  lbScale = Math.min(6, Math.max(1, lbScale * faktor));
+  if (lbScale === 1) {
+    lbX = 0;
+    lbY = 0;
+  }
+  lbApply();
+}
+
+function buildLightbox() {
+  if (lbEl) return lbEl;
+
+  lbEl = document.createElement("div");
+  lbEl.className = "lb";
+  lbEl.style.display = "none";
+  lbEl.innerHTML =
+    '<button type="button" class="lb-close" aria-label="zatvori sliku">&times;</button>' +
+    '<div class="lb-stage"><img class="lb-img" alt=""></div>' +
+    '<div class="lb-caption"></div>' +
+    '<div class="lb-hint">kotačić ili dvoklik = zoom · povuci = pomicanje · Esc ili klik izvan slike = zatvori</div>';
+
+  const host = document.getElementById("releated-usage-map") || document.body;
+  host.appendChild(lbEl);
+
+  lbImg = lbEl.querySelector(".lb-img");
+  lbCap = lbEl.querySelector(".lb-caption");
+  const stage = lbEl.querySelector(".lb-stage");
+
+  // ni jedan događaj iz lightboxa ne smije doći do SweetAlerta
+  ["click", "mousedown", "mouseup", "dblclick", "wheel", "touchstart"].forEach((t) => {
+    lbEl.addEventListener(t, (e) => e.stopPropagation(), false);
+  });
+
+  lbEl.addEventListener("click", (e) => {
+    if (e.target === lbEl || e.target === stage || e.target.classList.contains("lb-close")) {
+      closeLightbox();
+    }
+  });
+
+  lbImg.addEventListener("dblclick", (e) => {
+    e.preventDefault();
+    if (lbScale > 1) lbReset();
+    else lbZoom(2.5);
+  });
+
+  stage.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      lbZoom(e.deltaY < 0 ? 1.2 : 1 / 1.2);
+    },
+    { passive: false }
+  );
+
+  lbImg.addEventListener("mousedown", (e) => {
+    if (lbScale <= 1) return;
+    e.preventDefault();
+    lbDrag = { x: e.clientX - lbX, y: e.clientY - lbY };
+    lbImg.style.cursor = "grabbing";
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!lbDrag) return;
+    lbX = e.clientX - lbDrag.x;
+    lbY = e.clientY - lbDrag.y;
+    lbApply();
+  });
+  window.addEventListener("mouseup", () => {
+    if (!lbDrag) return;
+    lbDrag = null;
+    lbApply();
+  });
+
+  return lbEl;
+}
+
+function lightboxOpen() {
+  return !!lbEl && lbEl.style.display !== "none";
+}
+
+function openLightbox(src, caption) {
+  if (!src) return;
+  buildLightbox();
+  lbImg.src = src;
+  lbImg.alt = caption || "";
+  lbCap.textContent = caption || "";
+  lbEl.style.display = "flex";
+  lbReset();
+}
+
+function closeLightbox() {
+  if (!lbEl) return;
+  lbEl.style.display = "none";
+  lbImg.src = "";
+  lbReset();
+}
+
+// klik na naslovnicu ili na grafem — hvatamo prije SweetAlerta
+document.addEventListener(
+  "click",
+  (e) => {
+    if (lightboxOpen()) return;
+
+    const veza = e.target.closest ? e.target.closest(".nasl a") : null;
+    if (veza) {
+      e.preventDefault();
+      e.stopPropagation();
+      const slika = veza.querySelector("img");
+      openLightbox(veza.getAttribute("href") || (slika && slika.src), "Naslovnica — prva stranica");
+      return;
+    }
+
+    const grafem = e.target.closest ? e.target.closest(".azb-item") : null;
+    if (grafem) {
+      const slika = grafem.querySelector("img");
+      const opis = grafem.querySelector("figcaption");
+      if (!slika) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openLightbox(slika.src, opis ? "Grafem " + opis.textContent.trim() : "Grafem");
+    }
+  },
+  true
+);
+
+// Esc zatvara samo lightbox, SweetAlert ostaje otvoren
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (!lightboxOpen()) return;
+    if (e.key === "Escape" || e.key === "Esc") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeLightbox();
+    }
+  },
+  true
+);
+
 // Naslovnica (prva stranica) rukopisa u skočnom prozoru
 function naslovnicaHtml(url, urlPuna, title) {
   if (!url) return "";
@@ -237,6 +401,7 @@ function openInfoModal(title, opis, ikone, naslovnica, naslovnicaPuna) {
       confirmButtonColor: "#0074d9",
       target: document.getElementById("releated-usage-map"),
     }).then(() => {
+      closeLightbox();
       if (map && map._handlers) map._handlers.forEach((h) => h.enable());
     });
   } else {
