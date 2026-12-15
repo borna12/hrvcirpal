@@ -206,14 +206,32 @@ function azbukaHtml(ikone) {
   );
 }
 
-function openInfoModal(title, opis, ikone) {
+// Naslovnica (prva stranica) rukopisa u skočnom prozoru
+function naslovnicaHtml(url, urlPuna, title) {
+  if (!url) return "";
+  const href = urlPuna || url;
+  return (
+    '<figure class="nasl">' +
+    '<a href="' + href + '" target="_blank" rel="noopener">' +
+    '<img src="' + url + '" alt="Naslovnica: ' + escapeHtml(title || "") + '" loading="lazy">' +
+    "</a>" +
+    "<figcaption>prva stranica \u2014 klikni za povećanje</figcaption>" +
+    "</figure>"
+  );
+}
+
+function openInfoModal(title, opis, ikone, naslovnica, naslovnicaPuna) {
   if (window.Swal && Swal.fire) {
     if (map && map._handlers) map._handlers.forEach((h) => h.disable());
 
     Swal.fire({
       title: "<strong>" + (title || "") + "</strong>",
       html:
-        '<div class="swal-wp-content">' + (opis || "") + "</div>" + azbukaHtml(ikone),
+        '<div class="swal-wp-body">' +
+        naslovnicaHtml(naslovnica, naslovnicaPuna, title) +
+        '<div class="swal-wp-content">' + (opis || "") + "</div>" +
+        "</div>" +
+        azbukaHtml(ikone),
       showCloseButton: true,
       confirmButtonText: "zatvori",
       confirmButtonColor: "#0074d9",
@@ -367,7 +385,7 @@ const MyMapsLayersControl = L.Control.extend({
 
         const latlng = it.marker.getLatLng();
         this._map.setView(latlng, 15);
-        openInfoModal(it.title, it.opis, it.ikone);
+        openInfoModal(it.title, it.opis, it.ikone, it.naslovnica, it.naslovnicaPuna);
       });
     });
 
@@ -460,6 +478,8 @@ function buildGroups(rows) {
     const century = centuryLabel(item.vrijeme_nastanka);
     const timeTag = slugify(item.vrijeme_nastanka || "nepoznato");
     const ikone = item.ikone || {};
+    const naslovnica = item.naslovnica || "";
+    const naslovnicaPuna = item.naslovnica_puna || naslovnica;
 
     if (!groups[century]) {
       groups[century] = {
@@ -476,7 +496,7 @@ function buildGroups(rows) {
 
     marker.on("click", (e) => {
       map.setView(e.latlng, 15);
-      openInfoModal(title, opis, ikone);
+      openInfoModal(title, opis, ikone, naslovnica, naslovnicaPuna);
     });
 
     groups[century].items.push({
@@ -485,6 +505,8 @@ function buildGroups(rows) {
       opis,
       timeRaw: item.vrijeme_nastanka || "",
       ikone,
+      naslovnica,
+      naslovnicaPuna,
     });
   }
 
