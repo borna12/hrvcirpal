@@ -241,6 +241,16 @@ function lbZoom(faktor) {
   lbApply();
 }
 
+// SweetAlert podiže svoj spremnik na najviši z-index, pa lightbox mora biti
+// unutar njega da bi bio iznad skočnoga prozora.
+function lbHost() {
+  return (
+    document.querySelector(".swal2-container") ||
+    document.getElementById("releated-usage-map") ||
+    document.body
+  );
+}
+
 function buildLightbox() {
   if (lbEl) return lbEl;
 
@@ -253,8 +263,7 @@ function buildLightbox() {
     '<div class="lb-caption"></div>' +
     '<div class="lb-hint">kotačić ili dvoklik = zoom · povuci = pomicanje · Esc ili klik izvan slike = zatvori</div>';
 
-  const host = document.getElementById("releated-usage-map") || document.body;
-  host.appendChild(lbEl);
+  lbHost().appendChild(lbEl);
 
   lbImg = lbEl.querySelector(".lb-img");
   lbCap = lbEl.querySelector(".lb-caption");
@@ -314,6 +323,20 @@ function lightboxOpen() {
 function openLightbox(src, caption) {
   if (!src) return;
   buildLightbox();
+  const host = lbHost();
+  if (lbEl.parentElement !== host) host.appendChild(lbEl);
+
+  // male slike (izrezani grafemi) povećaj da se vide detalji poteza
+  lbImg.style.height = "";
+  lbImg.style.width = "";
+  lbImg.onload = function () {
+    const visina = lbImg.naturalHeight || 0;
+    if (visina && visina < window.innerHeight * 0.5) {
+      const cilj = Math.min(window.innerHeight * 0.7, visina * 6);
+      lbImg.style.height = Math.round(cilj) + "px";
+      lbImg.style.width = "auto";
+    }
+  };
   lbImg.src = src;
   lbImg.alt = caption || "";
   lbCap.textContent = caption || "";
@@ -324,8 +347,15 @@ function openLightbox(src, caption) {
 function closeLightbox() {
   if (!lbEl) return;
   lbEl.style.display = "none";
-  lbImg.src = "";
+  lbImg.removeAttribute("src");
   lbReset();
+
+  // vrati fokus u skočni prozor da Esc i dalje zatvara njega
+  const popup = document.querySelector(".swal2-popup");
+  if (popup) {
+    const meta = popup.querySelector(".swal2-confirm") || popup;
+    if (meta && meta.focus) meta.focus();
+  }
 }
 
 // klik na naslovnicu ili na grafem — hvatamo prije SweetAlerta
