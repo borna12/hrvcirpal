@@ -698,11 +698,15 @@ function init() {
   // podloga bez cesta i brodskih linija
   ukljuciPodloguBezCesta(osm);
 
-  fetch(pointsURL)
-    .then((r) => {
+  // podatke je index.html počeo dohvaćati prije učitavanja knjižnica
+  const dohvat =
+    window.__hrvcirpalPodaci ||
+    fetch(pointsURL).then((r) => {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
-    })
+    });
+
+  dohvat
     .then((rows) => {
       if (!Array.isArray(rows)) throw new Error("JSON nije array");
 

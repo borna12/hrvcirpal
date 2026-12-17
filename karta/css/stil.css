@@ -86,10 +86,30 @@ padding-left: 0;}
   width: 100%;
   height: 100%;
   z-index: 9999;
-  background-image: url('../preloader.gif');
-  background-repeat: no-repeat; 
-  background-color: #FFF;
-  background-position: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #fff;
+}
+
+/* logotip projekta kao pokazatelj učitavanja:
+   izvornik je bijeli tekst na tamnoj podlozi, pa ga invert pretvara u
+   crni tekst na bijeloj, a multiply tu bijelu stapa s podlogom */
+.preloader-logo {
+  width: min(420px, 60vw);
+  height: auto;
+  filter: invert(1) contrast(1.25) brightness(1.08);
+  mix-blend-mode: multiply;
+  animation: hrvcirpal-puls 1.6s ease-in-out infinite;
+}
+
+@keyframes hrvcirpal-puls {
+  0%, 100% { opacity: 0.5; transform: scale(0.975); }
+  50%      { opacity: 1;    transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preloader-logo { animation: none; opacity: 0.9; }
 }
 .leaflet-bar .tag-filter-tags-container ul li a{color:black}
 .leaflet-bar .tag-filter-tags-container ul {border: 1px solid #0074d9}
