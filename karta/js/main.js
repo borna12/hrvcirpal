@@ -596,6 +596,59 @@ const MyMapsLayersControl = L.Control.extend({
   },
 });
 
+// ---------------------------------------------------------------
+// Podloga karte
+// Vlastiti MapTiler stil „hrvcirpal" ima isključene ceste i brodske
+// (trajektne) linije, ali MapTiler ga na ovom planu ne poslužuje kao
+// gotove slike (rasterske pločice vraćaju 403), nego samo kao vektorski
+// stil. Zato se crta preko MapLibrea. Dok se on ne učita — i ako se ne
+// učita — vidi se stara rasterska OSM podloga s cestama.
+// „?ceste=1" u adresi namjerno ostavlja staru podlogu, za usporedbu.
+// ---------------------------------------------------------------
+const MT_KLJUC = "bAORSPxBPfSEAdo1hN6H";
+const MT_STIL = "01a28398-ace4-759e-ae54-83acb7e9f713";
+const OSM_URL =
+  "https://api.maptiler.com/maps/osm-standard/256/{z}/{x}/{y}@2x.jpg?key=" + MT_KLJUC;
+const STIL_URL =
+  "https://api.maptiler.com/maps/" + MT_STIL + "/style.json?key=" + MT_KLJUC;
+const ATRIBUCIJA =
+  "&copy; <a href='https://www.maptiler.com/copyright/'>MapTiler</a> &copy; " +
+  "<a href='http://www.openstreetmap.org/copyright'>OpenStreetMap</a>";
+
+function ukljuciPodloguBezCesta(rasterskiSloj) {
+  try {
+    if (/[?&]ceste=1/.test(window.location.search)) return;
+    if (!window.maplibregl || !L.maplibreGL) return;
+    if (maplibregl.supported && !maplibregl.supported()) return;
+  } catch (e) {
+    return;
+  }
+
+  let gl;
+  try {
+    gl = L.maplibreGL({ style: STIL_URL, attribution: ATRIBUCIJA });
+    gl.addTo(map);
+  } catch (e) {
+    console.warn("Podloga bez cesta nije dostupna, ostaje rasterska.", e);
+    return;
+  }
+
+  const gmap = gl.getMaplibreMap && gl.getMaplibreMap();
+  if (!gmap || !gmap.once) {
+    console.warn("Podloga bez cesta: nema pristupa MapLibre karti, ostaje rasterska.");
+    return;
+  }
+
+  // rasterska podloga odlazi tek kad je vektorska stvarno nacrtana
+  gmap.once("load", () => {
+    if (map.hasLayer(rasterskiSloj)) map.removeLayer(rasterskiSloj);
+    console.log("Podloga bez cesta i brodskih linija je učitana.");
+  });
+  gmap.on("error", (e) =>
+    console.warn("Podloga bez cesta javlja grešku, ostaje rasterska.", e && e.error)
+  );
+}
+
 // -------------------------------
 // Init
 // -------------------------------
@@ -605,17 +658,20 @@ function init() {
     return;
   }
 
-  const osmUrl =
-    "https://api.maptiler.com/maps/osm-standard/256/{z}/{x}/{y}@2x.jpg?key=bAORSPxBPfSEAdo1hN6H";
+  const osmUrl = OSM_URL;
 
   const osm = L.tileLayer(osmUrl, {
     maxZoom: 19,
     attribution:
-      "&copy; <a href='http://www.openstreetmap.org/copyright'>OpenStreetMap</a>",
+      "&copy; <a href='https://www.maptiler.com/copyright/'>MapTiler</a> &copy; " +
+      "<a href='http://www.openstreetmap.org/copyright'>OpenStreetMap</a>",
   });
 
   map = L.map("releated-usage-map", {
     minZoom: 8,
+    // bez ovoga map.getMaxZoom() uz vektorsku podlogu vraća Infinity,
+    // pa markercluster zapne u beskonačnoj petlji pri dodavanju na kartu
+    maxZoom: 19,
     fullscreenControl: true,
   })
     .setView([45.1470039817354, 15.693330115076954], 8)
@@ -638,6 +694,9 @@ function init() {
   map.addLayer(clusterGroup);
 
   const ctrl = new MyMapsLayersControl().addTo(map);
+
+  // podloga bez cesta i brodskih linija
+  ukljuciPodloguBezCesta(osm);
 
   fetch(pointsURL)
     .then((r) => {
