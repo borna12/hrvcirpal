@@ -690,7 +690,13 @@ function init() {
   groupOrder = [];
   visibleCenturies = new Set();
 
-  clusterGroup = L.markerClusterGroup();
+  clusterGroup = L.markerClusterGroup({
+    // na istoj lokaciji (npr. cijela dubrovačka zbirka na adresi arhiva)
+    // razmakni grafeme dovoljno da se svaki vidi zasebno
+    spiderfyDistanceMultiplier: 3,
+    spiderLegPolylineOptions: { weight: 1.2, color: "#3b3b3b", opacity: 0.55 },
+    showCoverageOnHover: false,
+  });
   map.addLayer(clusterGroup);
 
   const ctrl = new MyMapsLayersControl().addTo(map);

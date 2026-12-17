@@ -225,6 +225,21 @@ li.kulturna_i_prirodna_baština::before {
   width:30px;
   height:auto;
   display:block;
+  /* rub i sjena da se grafemi razlikuju kad su jedan do drugoga */
+  border: 1px solid #fff;
+  border-radius: 2px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  background: #fff;
+}
+
+/* razmaknuti grafemi na istoj lokaciji ostaju iznad susjednih */
+.leaflet-marker-icon:hover {
+  z-index: 10000 !important;
+}
+.leaflet-marker-icon:hover .marker-img img {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  transform: scale(1.25);
+  transition: transform 0.12s ease-out;
 }
 
 .swal-wp-content {
